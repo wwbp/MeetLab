@@ -21,15 +21,6 @@ export function HoldButton({ floor }: { floor: Pick<Floor, 'press'> }) {
   );
 }
 
-/** Keeps the mic open with no holding. The label stays put: `aria-pressed` is the state. */
-export function LatchButton({ pressed, onToggle }: { pressed: boolean; onToggle: () => void }) {
-  return (
-    <button type="button" className="lk-button" aria-pressed={pressed} onClick={() => onToggle()}>
-      Keep mic open
-    </button>
-  );
-}
-
 /** What a push-to-talk or baton room shows in place of the mic toggle. */
 export function FloorControls({ gate }: { gate: MicGate }) {
   const [, rerender] = React.useReducer((n: number) => n + 1, 0);
@@ -56,16 +47,9 @@ export function FloorControls({ gate }: { gate: MicGate }) {
       <p role="status" style={{ margin: 0 }}>
         {gate.status()}
       </p>
-      <div style={{ display: 'flex', gap: '0.5rem' }}>
-        <HoldButton floor={gate.floor} />
-        <LatchButton
-          pressed={gate.floor.isLatched()}
-          onToggle={() => {
-            gate.floor.toggle();
-            rerender();
-          }}
-        />
-      </div>
+      {/* Hold only (pointer, or the Space key). floor.ts still has the latch (`toggle`), with no
+          button: an accommodation for someone who cannot hold would bring one back per person. */}
+      <HoldButton floor={gate.floor} />
     </div>
   );
 }

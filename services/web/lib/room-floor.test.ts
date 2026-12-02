@@ -174,13 +174,17 @@ describe.each(['ptt', 'baton'] as const)('the other mic paths: %s', (mode) => {
     },
   );
 
-  it('the controls are native buttons with a live status', () => {
+  // Researchers' feedback (2026-12-02): a "Keep mic open" button beside it was confusing and
+  // lets a person leave the mic on in a room whose rule is hold-to-talk.
+  it('the only control is Hold to talk, a native button, with a live status', () => {
     const { room } = fakeRoom();
     const gate = createMicGate(room, mode, () => {})!;
     const html = renderToStaticMarkup(createElement(FloorControls, { gate }));
 
     expect(html).toContain('Hold to talk');
-    expect(html).toContain('aria-pressed="false"');
+    expect(html.match(/<button /g)).toHaveLength(1);
+    expect(html).not.toContain('Keep mic open');
+    expect(html).not.toContain('aria-pressed');
     expect(html).toContain('role="status"');
   });
 });
@@ -611,9 +615,7 @@ describe('baton: the contract with the bot', () => {
 
       gate.floor.press('space');
 
-      expect(renderToStaticMarkup(createElement(FloorControls, { gate }))).toContain(
-        'aria-pressed="false"',
-      );
+      expect(gate.floor.isLatched()).toBe(false);
     });
 
     describe('while latched', () => {
@@ -632,9 +634,7 @@ describe('baton: the contract with the bot', () => {
         const { gate, mic } = await latchedThenLost();
 
         expect(mic.mock.calls).toEqual([[true], [false]]);
-        expect(renderToStaticMarkup(createElement(FloorControls, { gate }))).toContain(
-          'aria-pressed="false"',
-        );
+        expect(gate.floor.isLatched()).toBe(false);
         expect(gate.status()).toBe(LOST);
       });
 
@@ -652,9 +652,7 @@ describe('baton: the contract with the bot', () => {
         setFloor(room, bot, 'me');
         await flush();
         expect(mic.mock.calls).toEqual([[true], [false], [true]]);
-        expect(renderToStaticMarkup(createElement(FloorControls, { gate }))).toContain(
-          'aria-pressed="true"',
-        );
+        expect(gate.floor.isLatched()).toBe(true);
       });
 
       it('a press with no bot left clears the notice', async () => {

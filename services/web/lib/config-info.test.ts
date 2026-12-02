@@ -17,6 +17,12 @@ describe('config info', () => {
     expect(new Set(placed)).toEqual(new Set(Object.keys(EMPTY_CONFIG)));
   });
 
+  it('explains settings without the word "scope"', () => {
+    for (const [key, info] of Object.entries(CONFIG_INFO)) {
+      expect(`${info.title} ${info.about}`, key).not.toMatch(/scope/i);
+    }
+  });
+
   it('says what each measured result came from', () => {
     for (const [key, info] of Object.entries(CONFIG_INFO)) {
       for (const r of info.results ?? []) expect(r.source, `${key}: ${r.text}`).toBeTruthy();

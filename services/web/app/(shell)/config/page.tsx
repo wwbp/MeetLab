@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, type FormEvent } from 'react';
-import { EMPTY_CONFIG, saveConfirmation, scopeOf, type BotConfig } from '@/lib/bot-config';
+import { AUDIO_MODE_OPTIONS, EMPTY_CONFIG, saveConfirmation, saveLabel, scopeOf, type BotConfig } from '@/lib/bot-config';
 import { CONFIG_INFO, SECTIONS } from '@/lib/config-info';
 import { LLM_MODELS, STT_MODELS, TTS_PROVIDERS, label } from '@/lib/model-choices';
 import { KeyStat, Label, PageHeader, SectionHeading, inputClass, textActionClass } from '@/components/console/swiss';
@@ -135,8 +135,8 @@ export default function ConfigPage() {
       </nav>
 
       <div className="min-w-0 space-y-6">
-      <PageHeader title="Bot settings" lead="What every bot runs with. The global settings apply everywhere; a room can have its own.">
-        {/* Enter or Show loads the typed scope. Not on blur: clicking Save blurred the box,
+      <PageHeader title="Bot settings" lead="What every bot runs with. The global settings apply to every room; a room can have its own.">
+        {/* Enter or Load loads the typed scope. Not on blur: clicking Save blurred the box,
             reloaded the form and swallowed the click. */}
         <form
           className="flex items-center gap-3 pt-4"
@@ -145,7 +145,7 @@ export default function ConfigPage() {
             handleScopeChange(scopeOf(scope));
           }}
         >
-          <Label>Applies to</Label>
+          <Label>Settings for</Label>
           <input
             type="text"
             value={scope}
@@ -153,8 +153,8 @@ export default function ConfigPage() {
             className={inputClass.replace('w-full', 'w-56') + ' font-mono'}
             placeholder="global"
           />
-          <button type="submit" className={textActionClass}>Show</button>
-          <span className="text-muted-foreground text-sm">global, or a room&apos;s name</span>
+          <button type="submit" className={textActionClass}>Load</button>
+          <span className="text-muted-foreground text-sm">global = all rooms. Or type one room&apos;s name for its own settings.</span>
         </form>
       </PageHeader>
 
@@ -279,15 +279,15 @@ export default function ConfigPage() {
                 />
               </Field>
               {/* Push-to-talk and baton: one room at a time (scope a room name); global refuses them. */}
-              <Field name="audio_mode" label="Audio mode" help="Who may speak when. Push-to-talk and baton: set them for one room (scope = the room name), not global.">
+              <Field name="audio_mode" label="Audio mode" help="Who may speak when. Push-to-talk and baton are set room by room: type the room’s name in “Settings for” at the top. Any number of rooms can use them.">
                 <select
                   value={form.audio_mode}
                   onChange={(e) => setForm((f) => ({ ...f, audio_mode: e.target.value }))}
                   className={sel}
                 >
-                  <option value="normal">Normal: open mic (default)</option>
-                  <option value="ptt">Push-to-talk: hold to speak (one room only)</option>
-                  <option value="baton">Baton: one speaker at a time (one room only)</option>
+                  {AUDIO_MODE_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
                 </select>
               </Field>
             </div>
@@ -422,7 +422,7 @@ export default function ConfigPage() {
               disabled={saving}
               className="bg-foreground text-background rounded-sm px-5 py-2.5 text-sm font-medium disabled:opacity-50"
             >
-              {saving ? 'Saving…' : scopeOf(scope) === 'global' ? 'Save global settings' : `Save settings for ${scopeOf(scope)}`}
+              {saving ? 'Saving…' : saveLabel(scopeOf(scope))}
             </button>
             {error && <p className="text-destructive text-sm">{error}</p>}
             {notice && <p className="text-sm">{notice}</p>}

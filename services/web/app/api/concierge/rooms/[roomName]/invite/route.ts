@@ -28,7 +28,7 @@ export async function GET(request: Request, context: { params: Promise<{ roomNam
 
   const meetBaseUrl = inferMeetBaseUrl(request);
   const meetJoinUrl = `${meetBaseUrl}/rooms/${encodeURIComponent(roomName)}`;
-  const shareText = `Join room "${roomName}" in LiveKit Meet: ${meetJoinUrl}`;
+  const shareText = `Join room "${roomName}" in MeetLab: ${meetJoinUrl}`;
 
   return NextResponse.json(
     {

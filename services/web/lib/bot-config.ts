@@ -41,8 +41,20 @@ export const EMPTY_CONFIG: Omit<BotConfig, 'scope'> = {
   audio_mode: 'normal',
 };
 
-// The scope typed in "Applies to": a room's name, or global when the box is empty.
+// The scope typed in "Settings for": a room's name, or global when the box is empty.
 export const scopeOf = (typed: string): string => typed.trim() || 'global';
+
+// The Audio mode choices, in the words the page shows. Push-to-talk and baton are set room by
+// room (the API refuses them for global); any number of rooms may use them.
+export const AUDIO_MODE_OPTIONS = [
+  { value: 'normal', label: 'Open mic: anyone can speak at any time (default)' },
+  { value: 'ptt', label: 'Push-to-talk: hold a button to speak (set per room)' },
+  { value: 'baton', label: 'Baton: one speaker at a time (set per room)' },
+];
+
+// The Save button says who the save affects.
+export const saveLabel = (scope: string): string =>
+  scope === 'global' ? 'Save settings for all rooms' : `Save settings for room ${scope}`;
 
 // Saving the global settings changes every live study at once, so the console asks first.
 export function saveConfirmation(scope: string): string | null {

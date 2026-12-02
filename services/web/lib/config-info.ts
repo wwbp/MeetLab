@@ -169,7 +169,7 @@ export const CONFIG_INFO: Record<string, Info> = {
   },
   audio_mode: {
     title: 'Audio mode',
-    about: 'Who may speak when. Normal is an open mic. Push-to-talk and baton are set for one room at a time (scope = the room name); the global settings stay Normal.',
-    default: 'Normal',
+    about: 'Who may speak when. Open mic lets anyone speak at any time. Push-to-talk and baton are set room by room: type the room’s name in “Settings for” at the top of the page. Any number of rooms can use them; the settings for all rooms stay Open mic.',
+    default: 'Open mic',
   },
 };

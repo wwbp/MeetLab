@@ -1,5 +1,3 @@
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import type { LocalParticipant } from 'livekit-client';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { HoldButton } from './FloorButtons';

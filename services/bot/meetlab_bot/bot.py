@@ -442,7 +442,16 @@ async def _publish_avatar(room: rtc.Room) -> None:
 logger.remove()
 # INFO: Pipecat's DEBUG lines print each transcript and each reply, and what people say is
 # study data, which must not reach the logs. LOG_LEVEL=DEBUG is for the local stack only.
-logger.add(sys.stderr, level=os.getenv("LOG_LEVEL", "INFO"))
+def _without_unspoken_reply(record) -> bool:
+    """Pipecat's TTS warns with the whole sentence it could not speak when the voice service
+    has failed (tts_service.py): keep the warning, drop the sentence."""
+    head, found, _ = record["message"].partition("not speaking [")
+    if found:
+        record["message"] = head + "not speaking"
+    return True
+
+
+logger.add(sys.stderr, level=(os.getenv("LOG_LEVEL") or "INFO").upper(), filter=_without_unspoken_reply)
 
 
 async def _finalize_conversation(session_id: str, status: str) -> None:
@@ -996,8 +1005,8 @@ async def _bot(runner_args: LiveKitRunnerArguments):
             if sim >= _SELF_ECHO_SIMILARITY:
                 _turn_timing["diag_self_echo"] = True
                 logger.warning(
-                    "Possible bot self-echo (sim={:.2f}): user={!r} ~ bot={!r}",
-                    sim, _heard[:80], _bot_text[:80],
+                    "Possible bot self-echo (sim={:.2f}): user {} chars ~ bot {} chars",
+                    sim, len(_heard), len(_bot_text),
                 )
                 break
         # Resolution order for speaker identity:
@@ -1019,16 +1028,13 @@ async def _bot(runner_args: LiveKitRunnerArguments):
         if not identity:
             logger.warning("on_user_turn_stopped: no known participant identity, skipping utterance")
             return
-        # Log full LLM context so we can see what the model receives across speakers.
-        # Visible via: make logs SERVICE=agent-runner
+        # The shape of what the model receives across speakers (roles only; the words are in
+        # the database). DEBUG: the local stack with LOG_LEVEL=DEBUG.
         logger.debug(
-            "LLM context snapshot — {} messages, last speaker={}\n{}",
+            "LLM context snapshot — {} messages, last speaker={}, roles={}",
             len(context.messages),
             identity,
-            "\n".join(
-                "  [{}] {}".format(m["role"], str(m.get("content") or "")[:120])
-                for m in context.messages
-            ),
+            [m["role"] for m in context.messages],
         )
 
         ts = _iso_to_unix(message.timestamp)

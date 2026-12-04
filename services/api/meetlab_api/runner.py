@@ -32,6 +32,7 @@ from meetlab_api import capacity, links, matchmaker
 from meetlab_core import sessions
 from meetlab_core import storage
 from meetlab_api import transcript as transcript_mod
+from meetlab_api.session_checks import session_checks
 from meetlab_core.config import load_config, require
 from meetlab_core.db.config_loader import load_bot_config
 from meetlab_core.event_log import EVENT_SEVERITIES, install_error_event_sink, record_event
@@ -989,7 +990,7 @@ def _media_file_json(mf: MediaFile) -> dict:
     }
 
 
-def _conversation_json(conv: Conversation, utterance_count: int) -> dict:
+def _conversation_json(conv: Conversation, human_turns: int, bot_turns: int, replaced: bool) -> dict:
     return {
         "id": conv.id,
         "room_name": conv.room_name,
@@ -997,7 +998,8 @@ def _conversation_json(conv: Conversation, utterance_count: int) -> dict:
         "started_at": conv.started_at.isoformat(),
         "ended_at": conv.ended_at.isoformat() if conv.ended_at else None,
         "status": conv.status,
-        "utterance_count": utterance_count,
+        "utterance_count": human_turns + bot_turns,
+        "checks": session_checks(conv.status, conv.meta, human_turns, bot_turns, replaced),
         "meta": conv.meta or {},
         "media_files": [_media_file_json(mf) for mf in conv.media_files],
     }
@@ -1762,19 +1764,21 @@ async def list_conversations(
     offset: int = 0,
     _=Depends(verify_api_key),
 ):
-    """List all conversations with utterance counts and media files, newest first."""
+    """List all conversations with utterance counts, their checks (session_checks.py: bot
+    dropped, fewer than three turns) and media files, newest first."""
     limit = min(max(limit, 1), 200)
     offset = max(offset, 0)
 
     await _reconcile_pending_local_recordings()
 
     async with AsyncSessionLocal() as db:
-        # Count utterances per conversation in one query
+        # Count utterances per conversation in one query: all, and the bot's (identity "bot_…")
         count_rows = await db.execute(
-            select(Utterance.conv_id, func.count(Utterance.id).label("cnt"))
+            select(Utterance.conv_id, func.count(Utterance.id).label("cnt"),
+                   func.count(Utterance.id).filter(Utterance.speaker_id.startswith("bot_", autoescape=True)).label("bot"))
             .group_by(Utterance.conv_id)
         )
-        utt_counts: dict[str, int] = {row.conv_id: row.cnt for row in count_rows}
+        utt_counts: dict[str, tuple[int, int]] = {row.conv_id: (row.cnt - row.bot, row.bot) for row in count_rows}
 
         result = await db.execute(
             select(Conversation)
@@ -1784,6 +1788,10 @@ async def list_conversations(
             .offset(offset)
         )
         convs = list(result.scalars().all())
+        # Sessions on this page whose dead bot was replaced: another session resumes them (rejoin.py)
+        replaced = set((await db.execute(
+            select(Conversation.meta["resumes"].astext)
+            .where(Conversation.meta["resumes"].astext.in_([c.id for c in convs])))).scalars())
 
         # Total count for pagination
         total_result = await db.execute(select(func.count(Conversation.id)))
@@ -1791,7 +1799,7 @@ async def list_conversations(
 
     return {
         "conversations": [
-            _conversation_json(c, utt_counts.get(c.id, 0)) for c in convs
+            _conversation_json(c, *utt_counts.get(c.id, (0, 0)), c.id in replaced) for c in convs
         ],
         "total": total,
         "limit": limit,

@@ -101,6 +101,48 @@ class TestRoomSpeakers(unittest.TestCase):
         self.assertEqual(r.json()["speakers"], [])
 
 
+class TestConversationListChecks(unittest.TestCase):
+    """GET /conversations carries each session's checks (session_checks.py): the bot flag and
+    the people's and the bot's turn counts, so the Meetings page can flag a session."""
+
+    def _listed(self, conv_id):
+        r = _http.get(f"{BASE}/conversations?limit=200", headers=AUTH, timeout=10)
+        self.assertEqual(r.status_code, 200, r.text)
+        return next(c for c in r.json()["conversations"] if c["id"] == conv_id)
+
+    def test_the_counts_split_people_from_the_bot(self):
+        conv_id = str(uuid.uuid4())
+        asyncio.run(_seed(conv_id))  # the bot spoke twice, one person once
+        got = self._listed(conv_id)
+        self.assertEqual(got["checks"], {"bot_dropped": None, "few_turns": True, "human_turns": 1, "bot_turns": 2})
+        self.assertEqual(got["utterance_count"], 3)
+
+    def test_a_dead_bot_that_was_replaced_says_so_on_both_sessions(self):
+        dead, new = str(uuid.uuid4()), str(uuid.uuid4())
+        asyncio.run(_seed_replaced(dead, new))
+        self.assertEqual(self._listed(dead)["checks"]["bot_dropped"], "dropped_replaced")
+        self.assertEqual(self._listed(new)["checks"]["bot_dropped"], "replacement")
+        self.assertFalse(self._listed(new)["checks"]["few_turns"])  # it is still running
+
+
+async def _seed_replaced(dead: str, new: str):
+    from sqlalchemy.ext.asyncio import create_async_engine
+    from sqlalchemy.dialects.postgresql import insert
+
+    from meetlab_core.db.models import Conversation
+    from meetlab_core.db.url import database_url
+
+    engine = create_async_engine(database_url(os.environ))
+    now = datetime.now(timezone.utc)
+    async with engine.begin() as db:
+        await db.execute(insert(Conversation).values([
+            {"id": dead, "room_name": f"chk-{dead[:6]}", "started_at": now, "ended_at": now, "status": "error",
+             "meta": {"ended_by": "crashed"}},
+            {"id": new, "room_name": f"chk-{dead[:6]}", "started_at": now, "status": "running",
+             "meta": {"resumes": dead}}]))
+    await engine.dispose()
+
+
 class TestConversationUtterances(unittest.TestCase):
     def test_turns_in_order_with_times_and_who_spoke(self):
         conv_id = str(uuid.uuid4())

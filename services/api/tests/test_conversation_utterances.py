@@ -114,7 +114,8 @@ class TestConversationListChecks(unittest.TestCase):
         conv_id = str(uuid.uuid4())
         asyncio.run(_seed(conv_id))  # the bot spoke twice, one person once
         got = self._listed(conv_id)
-        self.assertEqual(got["checks"], {"bot_dropped": None, "few_turns": True, "human_turns": 1, "bot_turns": 2})
+        self.assertEqual(got["checks"], {"bot_dropped": None, "few_turns": True, "human_turns": 1, "bot_turns": 2,
+                                         "min_human_turns": 3})
         self.assertEqual(got["utterance_count"], 3)
 
     def test_a_dead_bot_that_was_replaced_says_so_on_both_sessions(self):

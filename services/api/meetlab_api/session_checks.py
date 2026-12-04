@@ -38,4 +38,4 @@ def session_checks(status: str, meta: dict | None, human_turns: int, bot_turns: 
         bot_dropped = "replacement" if meta.get("resumes") else None
     return {"bot_dropped": bot_dropped,
             "few_turns": status != "running" and human_turns < MIN_HUMAN_TURNS,
-            "human_turns": human_turns, "bot_turns": bot_turns}
+            "human_turns": human_turns, "bot_turns": bot_turns, "min_human_turns": MIN_HUMAN_TURNS}

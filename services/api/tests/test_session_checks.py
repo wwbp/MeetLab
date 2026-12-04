@@ -55,7 +55,7 @@ class FewTurns(unittest.TestCase):
 
     def test_the_counts_come_back_for_the_researcher_to_judge(self):
         got = checks(people=4, bot=6)
-        self.assertEqual((got["human_turns"], got["bot_turns"]), (4, 6))
+        self.assertEqual((got["human_turns"], got["bot_turns"], got["min_human_turns"]), (4, 6, MIN_HUMAN_TURNS))
 
 
 if __name__ == "__main__":

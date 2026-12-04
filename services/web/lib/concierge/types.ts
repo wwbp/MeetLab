@@ -91,6 +91,15 @@ export type MediaFileRecord = {
   meta: Record<string, unknown>;
 };
 
+// What the runner's session_checks.py found for one meeting (docs/study-support.md, "Session checks").
+export type SessionChecks = {
+  bot_dropped: 'dropped' | 'dropped_replaced' | 'replacement' | 'never_started' | null;
+  few_turns: boolean;
+  human_turns: number;
+  bot_turns: number;
+  min_human_turns: number;
+};
+
 export type ConversationRecord = {
   id: string;
   room_name: string;
@@ -99,6 +108,7 @@ export type ConversationRecord = {
   ended_at: string | null;
   status: 'running' | 'completed' | 'error';
   utterance_count: number;
+  checks?: SessionChecks; // absent from a runner older than the checks
   media_files: MediaFileRecord[];
 };
 

@@ -121,7 +121,7 @@ def _user_speech_timeout_secs(bot_config) -> float:
 
 # ── Phase 1 diagnostics tunables ─────────────────────────────────────────────
 # stt_ms above this is logged + counted as a spike so we can capture the
-# conditions (queue depth, model, content) when extreme latency occurs.
+# conditions (queue depth, model, length) when extreme latency occurs.
 _STT_SPIKE_THRESHOLD_MS = float(os.getenv("STT_SPIKE_THRESHOLD_MS", "2000"))
 # Word-overlap above this between a user transcript and recent bot TTS flags a
 # likely speaker re-capture (browser AEC failure). Heuristic, not exact.
@@ -440,7 +440,9 @@ async def _publish_avatar(room: rtc.Room) -> None:
 
 
 logger.remove()
-logger.add(sys.stderr, level="DEBUG")
+# INFO: Pipecat's DEBUG lines print each transcript and each reply, and what people say is
+# study data, which must not reach the logs. LOG_LEVEL=DEBUG is for the local stack only.
+logger.add(sys.stderr, level=os.getenv("LOG_LEVEL", "INFO"))
 
 
 async def _finalize_conversation(session_id: str, status: str) -> None:
@@ -840,7 +842,7 @@ async def _bot(runner_args: LiveKitRunnerArguments):
                 if frame.user_id:
                     _current_speaker_sid[0] = frame.user_id
                     identity = _sid_to_identity.get(frame.user_id, frame.user_id)
-                    logger.debug("SpeakerTracker: {} → {}", identity, frame.text[:60])
+                    logger.debug("SpeakerTracker: {} ({} chars)", identity, len(frame.text))
                     # Latch the last-audio timestamp for this speaker so stt_ms
                     # measures: last audio frame → transcript committed.
                     last_ts = _last_audio_times.get(frame.user_id)
@@ -976,9 +978,9 @@ async def _bot(runner_args: LiveKitRunnerArguments):
             _ep = getattr(bot_config, "stt_endpointing_ms", 200)
             logger.warning(
                 "STT latency spike: stt_ms={:.0f} model={} endpointing_ms={} "
-                "queue_depth={} content={!r}",
+                "queue_depth={} chars={}",
                 stt_ms, bot_config.stt_model, _ep, multi_stt.qsize(),
-                (message.content or "")[:80],
+                len(message.content or ""),
             )
         # Everyone who talked in this end-of-turn window, as the context holds them (user_message)
         # (F11: people talking over each other share one turn; each is stored apart).

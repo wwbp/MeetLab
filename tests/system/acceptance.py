@@ -845,8 +845,8 @@ async def scenario_smart_turn():
         stream = f"bot/bot/{m.task.rsplit('/', 1)[-1]}"
         lines = [e["message"] for e in logs.filter_log_events(
             logGroupName=f"{LOGS}/bot", logStreamNames=[stream], startTime=int(m.started * 1000))["events"]]
-        if not any("SmartTurnGate" in l for l in lines):
-            raise Fail("no smart-turn gate in the person's chain: the room did not end turns by smart turn")
+        if not any("Turn detection: smart_turn" in l for l in lines):  # the bot's INFO line (bot.py)
+            raise Fail("the room did not end turns by smart turn")
         if any("TaskManager is not initialized" in l for l in lines):
             raise Fail("a part of the person's chain was not set up")
         reply = next(l for l in bot_log() if "bot reply" in l and "latency_ms=None" not in l).split("latency_ms=")[1].split()[0]

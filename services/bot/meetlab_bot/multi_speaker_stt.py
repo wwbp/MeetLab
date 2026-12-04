@@ -390,5 +390,5 @@ class SpeakerLabelInjector(FrameProcessor):
                     result=frame.result,
                     finalized=frame.finalized,
                 )
-                logger.debug(f"SpeakerLabelInjector: labeled → {frame.text[:80]}")
+                logger.debug(f"SpeakerLabelInjector: labeled ({len(frame.text)} chars)")
         await self.push_frame(frame, direction)

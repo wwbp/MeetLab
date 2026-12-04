@@ -121,7 +121,7 @@ def _user_speech_timeout_secs(bot_config) -> float:
 
 # ── Phase 1 diagnostics tunables ─────────────────────────────────────────────
 # stt_ms above this is logged + counted as a spike so we can capture the
-# conditions (queue depth, model, content) when extreme latency occurs.
+# conditions (queue depth, model, length) when extreme latency occurs.
 _STT_SPIKE_THRESHOLD_MS = float(os.getenv("STT_SPIKE_THRESHOLD_MS", "2000"))
 # Word-overlap above this between a user transcript and recent bot TTS flags a
 # likely speaker re-capture (browser AEC failure). Heuristic, not exact.
@@ -440,7 +440,18 @@ async def _publish_avatar(room: rtc.Room) -> None:
 
 
 logger.remove()
-logger.add(sys.stderr, level="DEBUG")
+# INFO: Pipecat's DEBUG lines print each transcript and each reply, and what people say is
+# study data, which must not reach the logs. LOG_LEVEL=DEBUG is for the local stack only.
+def _without_unspoken_reply(record) -> bool:
+    """Pipecat's TTS warns with the whole sentence it could not speak when the voice service
+    has failed (tts_service.py): keep the warning, drop the sentence."""
+    head, found, _ = record["message"].partition("not speaking [")
+    if found:
+        record["message"] = head + "not speaking"
+    return True
+
+
+logger.add(sys.stderr, level=(os.getenv("LOG_LEVEL") or "INFO").upper(), filter=_without_unspoken_reply)
 
 
 async def _finalize_conversation(session_id: str, status: str) -> None:
@@ -840,7 +851,7 @@ async def _bot(runner_args: LiveKitRunnerArguments):
                 if frame.user_id:
                     _current_speaker_sid[0] = frame.user_id
                     identity = _sid_to_identity.get(frame.user_id, frame.user_id)
-                    logger.debug("SpeakerTracker: {} → {}", identity, frame.text[:60])
+                    logger.debug("SpeakerTracker: {} ({} chars)", identity, len(frame.text))
                     # Latch the last-audio timestamp for this speaker so stt_ms
                     # measures: last audio frame → transcript committed.
                     last_ts = _last_audio_times.get(frame.user_id)
@@ -976,9 +987,9 @@ async def _bot(runner_args: LiveKitRunnerArguments):
             _ep = getattr(bot_config, "stt_endpointing_ms", 200)
             logger.warning(
                 "STT latency spike: stt_ms={:.0f} model={} endpointing_ms={} "
-                "queue_depth={} content={!r}",
+                "queue_depth={} chars={}",
                 stt_ms, bot_config.stt_model, _ep, multi_stt.qsize(),
-                (message.content or "")[:80],
+                len(message.content or ""),
             )
         # Everyone who talked in this end-of-turn window, as the context holds them (user_message)
         # (F11: people talking over each other share one turn; each is stored apart).
@@ -994,8 +1005,8 @@ async def _bot(runner_args: LiveKitRunnerArguments):
             if sim >= _SELF_ECHO_SIMILARITY:
                 _turn_timing["diag_self_echo"] = True
                 logger.warning(
-                    "Possible bot self-echo (sim={:.2f}): user={!r} ~ bot={!r}",
-                    sim, _heard[:80], _bot_text[:80],
+                    "Possible bot self-echo (sim={:.2f}): user {} chars ~ bot {} chars",
+                    sim, len(_heard), len(_bot_text),
                 )
                 break
         # Resolution order for speaker identity:
@@ -1017,16 +1028,13 @@ async def _bot(runner_args: LiveKitRunnerArguments):
         if not identity:
             logger.warning("on_user_turn_stopped: no known participant identity, skipping utterance")
             return
-        # Log full LLM context so we can see what the model receives across speakers.
-        # Visible via: make logs SERVICE=agent-runner
+        # The shape of what the model receives across speakers (roles only; the words are in
+        # the database). DEBUG: the local stack with LOG_LEVEL=DEBUG.
         logger.debug(
-            "LLM context snapshot — {} messages, last speaker={}\n{}",
+            "LLM context snapshot — {} messages, last speaker={}, roles={}",
             len(context.messages),
             identity,
-            "\n".join(
-                "  [{}] {}".format(m["role"], str(m.get("content") or "")[:120])
-                for m in context.messages
-            ),
+            [m["role"] for m in context.messages],
         )
 
         ts = _iso_to_unix(message.timestamp)

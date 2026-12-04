@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { PageHeader, Stat, secondaryButtonClass, textActionClass } from '@/components/console/swiss';
 import type { ConversationRecord, ConversationsResponse } from '@/lib/concierge/types';
 import type { Person } from '@/lib/people-csv';
+import { failedChecks, turnsSummary } from '@/lib/session-checks';
 
 const POLL_INTERVAL_MS = 10_000;
 const PAGE_SIZE = 10;
@@ -199,15 +200,16 @@ export function MeetingsTab() {
         <p className="text-muted-foreground text-sm">No meetings yet.</p>
       ) : (
         <>
-          <div className="text-muted-foreground grid grid-cols-[minmax(0,2fr)_5rem_4rem_10rem_minmax(0,2fr)] gap-4 border-b pb-2 text-sm">
+          <div className="text-muted-foreground grid grid-cols-[minmax(0,2fr)_5rem_4rem_9rem_minmax(0,2fr)_minmax(0,2fr)] gap-4 border-b pb-2 text-sm">
             <span>Meeting</span>
             <span>Length</span>
             <span>Turns</span>
             <span>Status</span>
+            <span title="Did the bot stay for the whole meeting, and did the people speak at least 3 times? Flags only: nothing is changed.">Check</span>
             <span className="text-right">Files</span>
           </div>
           {conversations.map((conv) => (
-            <div key={conv.id} className="border-foreground/15 grid grid-cols-[minmax(0,2fr)_5rem_4rem_10rem_minmax(0,2fr)] items-center gap-4 border-b py-3">
+            <div key={conv.id} className="border-foreground/15 grid grid-cols-[minmax(0,2fr)_5rem_4rem_9rem_minmax(0,2fr)_minmax(0,2fr)] items-center gap-4 border-b py-3">
               <div className="min-w-0">
                 <p className="truncate font-mono text-sm font-medium">{conv.room_name}</p>
                 <p className="text-muted-foreground text-xs">
@@ -219,10 +221,16 @@ export function MeetingsTab() {
                 </p>
               </div>
               <p className="text-sm tabular-nums">{formatDuration(conv.started_at, conv.ended_at)}</p>
-              <p className="text-sm tabular-nums">{conv.utterance_count}</p>
+              <p className="text-sm tabular-nums" title={conv.checks && turnsSummary(conv.checks)}>{conv.utterance_count}</p>
               <p className={`text-sm ${conv.status === 'error' ? 'text-signal' : conv.status === 'running' ? 'font-medium' : 'text-muted-foreground'}`}>
                 {MEETING_STATE[conv.status] ?? conv.status}
               </p>
+              <div className="text-sm" title={conv.checks && turnsSummary(conv.checks)}>
+                {failedChecks(conv.checks).map((failed) => <p key={failed} className="text-signal">{failed}</p>)}
+                {conv.checks && failedChecks(conv.checks).length === 0 && (
+                  <p className="text-muted-foreground">{conv.status === 'running' ? 'OK so far' : 'OK'}</p>
+                )}
+              </div>
               <FileActions conv={conv} onGenerate={handleGenerate} onDownload={handleDownload} />
               {openPeople === conv.id && <div className="col-span-full"><People convId={conv.id} /></div>}
             </div>

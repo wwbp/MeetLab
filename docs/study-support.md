@@ -328,6 +328,33 @@ The Events page shows errors only at first: choose **warnings** to see these.
 `match_formed` (a group formed, with its room and bot setting) is information, shown under
 **info**. Payloads: `docs/event-log.md`.
 
+## 5. Session checks (bot dropped, fewer than three turns)
+
+The **Meetings** page has a **Check** column. For each meeting it says **OK**, or which of
+two checks failed. The checks **only flag**: nothing is deleted, blocked, paid or changed
+because of them. You decide what to do with a flagged meeting.
+
+| It says | What it means |
+|---|---|
+| The bot dropped out and did not come back | The bot crashed or stopped answering mid-meeting, and no new bot took over (nobody was left in the room, or it had already been replaced 3 times). |
+| The bot dropped out; a new bot took over | The same, but a new bot rejoined within about a minute and carried on with what had been said. The rest of the meeting is the next row for the same room. |
+| A new bot took over here after the first one dropped out | This row is that second bot's part of the meeting. |
+| The bot never started | The bot could not be started for this room. |
+| The people spoke fewer than 3 times (N) | The participants together have fewer than 3 stored turns (spoken or typed) in this row. What the bot said does not count. |
+
+- A **turn** is one stored utterance: one stretch of speech the bot heard, or one chat
+  message. One person speaking three times passes; it is not "three back-and-forths".
+  Hover the row's **Turns** or **Check** cell for both counts (people, bot).
+- A meeting still **Live** is never flagged for too few turns; it shows **OK so far**.
+- A meeting whose bot was replaced is two rows (one per bot), each with its own counts,
+  and both carry the bot flag. Add their turns up before you judge the meeting short.
+- Not a drop: a meeting that ended normally, one stopped from the console, and one whose
+  room had closed (**Room closed**: nobody was left in it).
+- The same data is in `GET /api/meetings` (logged in), per meeting under `checks`:
+  `bot_dropped` (`dropped`, `dropped_replaced`, `replacement`, `never_started` or `null`),
+  `few_turns`, `human_turns`, `bot_turns`, `min_human_turns`. The rules are in
+  `services/api/meetlab_api/session_checks.py`.
+
 ## Verifying a code
 
 ```bash

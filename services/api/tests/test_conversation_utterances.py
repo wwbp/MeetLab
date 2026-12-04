@@ -139,7 +139,7 @@ async def _seed_replaced(dead: str, new: str):
         await db.execute(insert(Conversation).values([
             {"id": dead, "room_name": f"chk-{dead[:6]}", "started_at": now, "ended_at": now, "status": "error",
              "meta": {"ended_by": "crashed"}},
-            {"id": new, "room_name": f"chk-{dead[:6]}", "started_at": now, "status": "running",
+            {"id": new, "room_name": f"chk-{dead[:6]}", "started_at": now, "ended_at": None, "status": "running",
              "meta": {"resumes": dead}}]))
     await engine.dispose()
 
